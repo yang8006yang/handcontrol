@@ -1,0 +1,23 @@
+{
+  "name": "gesture-control-app",
+  "version": "1.0.0",
+  "description": "A gesture control application that uses webcam input to replace mouse functionality.",
+  "main": "src/index.ts",
+  "scripts": {
+    "start": "ts-node src/index.ts",
+    "build": "tsc",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "typescript": "^4.5.4",
+    "ts-node": "^10.4.0",
+    "eslint": "^7.32.0",
+    "handpose": "^1.0.0" // Example dependency for hand pose detection
+  },
+  "devDependencies": {
+    "@types/node": "^16.11.7",
+    "eslint-config-standard": "^16.0.3"
+  },
+  "author": "Your Name",
+  "license": "MIT"
+}
