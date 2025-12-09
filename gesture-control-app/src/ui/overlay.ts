@@ -13,6 +13,15 @@ export class Overlay {
         document.body.appendChild(this.overlayElement);
     }
 
+    public initialize(): void {
+        // 可放置初始化 UI 的額外設定
+        this.clear();
+    }
+
+    public updateGestureDisplay(gesture: string): void {
+        this.displayGesture(gesture);
+    }
+
     public displayGesture(gesture: string): void {
         this.overlayElement.innerText = `Detected Gesture: ${gesture}`;
         this.overlayElement.style.color = 'white';

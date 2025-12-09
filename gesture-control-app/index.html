@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>手勢控制應用</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+            background: #1a1a1a;
+            color: white;
+        }
+        #info {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-radius: 8px;
+            z-index: 2000;
+        }
+        #info h2 {
+            margin: 0 0 10px 0;
+            font-size: 18px;
+        }
+        #info p {
+            margin: 5px 0;
+            font-size: 14px;
+        }
+        #webcam {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            width: 320px;
+            height: 240px;
+            border: 2px solid #00ff00;
+            border-radius: 8px;
+            z-index: 1500;
+            background: #000;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        <h2>手勢控制應用</h2>
+        <p>狀態：<span id="status">載入中...</span></p>
+        <p>偵測到的手勢：<span id="gesture">無</span></p>
+    </div>
+    <script type="module" src="./src/index.ts"></script>
+</body>
+</html>

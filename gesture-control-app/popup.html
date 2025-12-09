@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>手勢控制</title>
+    <style>
+        body {
+            width: 400px;
+            min-height: 500px;
+            margin: 0;
+            padding: 15px;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1a1a1a;
+            color: white;
+        }
+        
+        h1 {
+            margin: 0 0 15px 0;
+            font-size: 20px;
+            color: #00ff00;
+        }
+        
+        .control-section {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+        }
+        
+        .toggle-button {
+            width: 100%;
+            padding: 12px;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .toggle-button.active {
+            background: #00ff00;
+            color: #000;
+        }
+        
+        .toggle-button.inactive {
+            background: #666;
+            color: #fff;
+        }
+        
+        .status-info {
+            margin-top: 10px;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .status-info p {
+            margin: 5px 0;
+        }
+        
+        .status-info strong {
+            color: #00ff00;
+        }
+        
+        #video-container {
+            position: relative;
+            width: 100%;
+            height: 240px;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-top: 15px;
+        }
+        
+        #webcam {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        #canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        
+        .gesture-list {
+            margin-top: 15px;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+        
+        .gesture-list h3 {
+            margin: 0 0 10px 0;
+            font-size: 14px;
+            color: #00ff00;
+        }
+        
+        .gesture-item {
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+    <h1>🤚 手勢控制擴充功能</h1>
+    
+    <div class="control-section">
+        <button id="toggleButton" class="toggle-button inactive">
+            啟動手勢控制
+        </button>
+        
+        <div class="status-info">
+            <p><strong>狀態：</strong><span id="status">未啟動</span></p>
+            <p><strong>偵測到的手勢：</strong><span id="gesture">無</span></p>
+        </div>
+    </div>
+    
+    <div class="control-section">
+        <div id="video-container">
+            <div class="loading" id="loading">載入攝影機...</div>
+            <video id="webcam" autoplay playsinline muted style="display: none;"></video>
+            <canvas id="canvas" style="display: none;"></canvas>
+        </div>
+    </div>
+    
+    <div class="control-section gesture-list">
+        <h3>支援的手勢</h3>
+        <div class="gesture-item">👌 <strong>Pinch（捏合）：</strong>拇指+食指靠近 → 點擊</div>
+        <div class="gesture-item">✊ <strong>Fist（握拳）：</strong>所有手指彎曲 → 切換模式</div>
+        <div class="gesture-item">✋ <strong>Open Palm：</strong>張開手掌 → 停止</div>
+        <div class="gesture-item">👈 <strong>Swipe Left：</strong>向左移動 / 上一頁</div>
+        <div class="gesture-item">👉 <strong>Swipe Right：</strong>向右移動 / 下一頁</div>
+        <div class="gesture-item">👆 <strong>Swipe Up：</strong>向上滾動</div>
+        <div class="gesture-item">👇 <strong>Swipe Down：</strong>向下滾動</div>
+    </div>
+    
+    <script type="module" src="./src/popup.ts"></script>
+</body>
+</html>
