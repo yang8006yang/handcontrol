@@ -3,21 +3,116 @@
 // 儲存當前啟用狀態
 let isEnabled = false;
 let currentGesture = 'none';
+let offscreenCreated = false;
+
+// 創建 offscreen document
+async function createOffscreenDocument() {
+    if (offscreenCreated) return;
+    
+    try {
+        // 檢查是否已經存在
+        const existingContexts = await chrome.runtime.getContexts({
+            contextTypes: ['OFFSCREEN_DOCUMENT' as any]
+        });
+        
+        if (existingContexts.length > 0) {
+            offscreenCreated = true;
+            return;
+        }
+        
+        // 創建新的 offscreen document
+        await (chrome as any).offscreen.createDocument({
+            url: 'offscreen.html',
+            reasons: ['USER_MEDIA' as any],
+            justification: 'Camera access for hand gesture detection'
+        });
+        
+        offscreenCreated = true;
+    } catch (error) {
+        console.error('Failed to create offscreen document:', error);
+    }
+}
+
+// 關閉 offscreen document
+async function closeOffscreenDocument() {
+    if (!offscreenCreated) return;
+    
+    try {
+        await (chrome as any).offscreen.closeDocument();
+        offscreenCreated = false;
+    } catch (error) {
+        console.error('Failed to close offscreen document:', error);
+    }
+}
 
 // 監聽來自 popup 或 content script 的訊息
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     switch (message.type) {
         case 'TOGGLE_GESTURE_CONTROL':
-            isEnabled = message.enabled;
-            // 通知所有分頁狀態改變
-            broadcastToAllTabs({ type: 'GESTURE_CONTROL_STATUS', enabled: isEnabled });
-            sendResponse({ success: true, enabled: isEnabled });
+            const requestedEnabled = message.enabled;
+            
+            if (requestedEnabled) {
+                // 啟動：創建 offscreen document 並開始偵測
+                createOffscreenDocument().then(() => {
+                    // 等待 offscreen document 載入
+                    return new Promise(resolve => setTimeout(resolve, 100));
+                }).then(() => {
+                    console.log('[Background] Sending START_DETECTION to offscreen');
+                    return chrome.runtime.sendMessage({ type: 'START_DETECTION' });
+                }).then(() => {
+                    console.log('[Background] Gesture detection started');
+                    broadcastToAllTabs({ type: 'GESTURE_CONTROL_STATUS', enabled: true });
+                    sendResponse({ success: true, enabled: true });
+                }).catch((error) => {
+                    console.error('[Background] Failed to start:', error);
+                    sendResponse({ success: false, error: String(error) });
+                });
+            } else {
+                // 停止：發送停止訊息並關閉 offscreen document
+                chrome.runtime.sendMessage({ type: 'STOP_DETECTION' }).then(() => {
+                    return closeOffscreenDocument();
+                }).then(() => {
+                    broadcastToAllTabs({ type: 'GESTURE_CONTROL_STATUS', enabled: false });
+                    sendResponse({ success: true, enabled: false });
+                }).catch((error) => {
+                    console.error('Failed to stop:', error);
+                    sendResponse({ success: false, error: String(error) });
+                });
+            }
+            
+            return true; // 保持 sendResponse 可用
+            
+        case 'GESTURE_DETECTED':
+            // 來自 offscreen document 的手勢
+            console.log('[Background] Received gesture:', message.gesture, 'isEnabled:', isEnabled);
+            currentGesture = message.gesture;
+            if (isEnabled) {
+                forwardGestureToActiveTab(message.gesture);
+            }
+            sendResponse({ success: true });
+            break;
+            
+        case 'OFFSCREEN_READY':
+            console.log('[Background] Offscreen document ready');
+            isEnabled = true;
+            broadcastToAllTabs({ type: 'GESTURE_CONTROL_STATUS', enabled: true });
+            break;
+            
+        case 'OFFSCREEN_ERROR':
+            console.error('Offscreen error:', message.error);
+            isEnabled = false;
+            break;
+            
+        case 'OFFSCREEN_STOPPED':
+            console.log('Offscreen document stopped');
             break;
 
-        case 'GESTURE_DETECTED':
-            currentGesture = message.gesture;
-            // 轉發手勢到當前活躍分頁
-            forwardGestureToActiveTab(message.gesture);
+        case 'STOP_GESTURE_DETECTION':
+            isEnabled = false;
+            currentGesture = 'none';
+            chrome.runtime.sendMessage({ type: 'STOP_DETECTION' }).catch(() => {});
+            closeOffscreenDocument();
+            broadcastToAllTabs({ type: 'GESTURE_CONTROL_STATUS', enabled: false });
             sendResponse({ success: true });
             break;
 

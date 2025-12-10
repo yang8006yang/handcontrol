@@ -88,7 +88,7 @@ async function startGestureDetection() {
         });
         
         // 開始處理影像
-        statusElement.textContent = '運行中 - 請在任何分頁使用手勢';
+        statusElement.textContent = '運行中 - 可關閉此視窗';
         let frameCount = 0;
         let handDetectedCount = 0;
         camera.onFrame(async (videoElement) => {
@@ -123,8 +123,14 @@ async function startGestureDetection() {
     }
 }
 
-// 停止手勢偵測（真正停止）
+// 停止手勢偵測
 function stopGestureDetection() {
+    // 通知 background 停止
+    chrome.runtime.sendMessage({
+        type: 'STOP_GESTURE_DETECTION'
+    }).catch(() => {});
+    
+    // 清理 popup 的資源
     if (camera) {
         camera.stop();
         camera = null;
@@ -153,9 +159,11 @@ function updateUI() {
     }
 }
 
-// 保持彈窗關閉時繼續運行
-window.addEventListener('unload', () => {
-    // 彈窗關閉時不停止攝影機
+// 彈窗關閉時保持手勢偵測運行
+window.addEventListener('beforeunload', () => {
+    // 不停止攝影機，讓 background 繼續運行
+    // 注意：由於瀏覽器限制，popup 關閉後攝影機會被強制停止
+    // 用戶需要保持 popup 開啟或使用 offscreen document (Chrome 109+)
 });
 
 // 繪製手部關鍵點和骨架

@@ -5,8 +5,8 @@
   "scripts": {
     "start": "parcel index.html --open",
     "build:web": "parcel build index.html --dist-dir dist-web",
-    "build:extension": "parcel build src/background.ts src/content.ts src/popup.ts popup.html --dist-dir dist --no-optimize --target extension",
-    "watch:extension": "parcel watch src/background.ts src/content.ts src/popup.ts popup.html --dist-dir dist --no-hmr --target extension",
+    "build:extension": "parcel build src/background.ts src/content.ts src/popup.ts src/offscreen.ts popup.html offscreen.html --dist-dir dist --no-optimize --target extension",
+    "watch:extension": "parcel watch src/background.ts src/content.ts src/popup.ts src/offscreen.ts popup.html offscreen.html --dist-dir dist --no-hmr --target extension",
     "lint": "eslint ."
   },
   "targets": {
