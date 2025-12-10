@@ -106,14 +106,52 @@ export class GestureRecognizer {
         // Pinch（捏合）：拇指和食指靠近
         const isPinch = thumbIndexDist < 0.05;
         
-        // Fist（握拳）：所有五指都彎曲收攏
-        // 食指必須彎曲（排除 Pointer 手勢）
-        // 拇指靠近手掌（排除張開的手勢）
-        const thumbToWristDist = this.calculateDistance(thumbTip, wrist);
-        const thumbClose = thumbToWristDist < handSize * 0.6;
-        const isFist = bentFingers >= 4 && indexBent && thumbClose && !isPinch;
+        // Fist（握拳）：所有手指都彎曲收攏
+        // 方法1: 檢查所有指尖是否接近手掌中心
+        const palmCenter = {
+            x: (wrist.x + middle.x) / 2,
+            y: (wrist.y + middle.y) / 2
+        };
         
-        console.log(`[GestureRecognizer] Fist check - bent:${bentFingers}, indexBent:${indexBent}, thumbClose:${thumbClose}, isFist:${isFist}`);
+        const thumbToPalm = this.calculateDistance(thumbTip, palmCenter);
+        const indexToPalm = this.calculateDistance(indexTip, palmCenter);
+        const middleToPalm = this.calculateDistance(middleTip, palmCenter);
+        const ringToPalm = this.calculateDistance(ringTip, palmCenter);
+        const pinkyToPalm = this.calculateDistance(pinkyTip, palmCenter);
+        
+        // 握拳時所有指尖都會接近手掌中心
+        const fistThreshold = handSize * 0.8; // 放寬閾值
+        const allFingersClose = 
+            thumbToPalm < fistThreshold &&
+            indexToPalm < fistThreshold &&
+            middleToPalm < fistThreshold &&
+            ringToPalm < fistThreshold &&
+            pinkyToPalm < fistThreshold;
+        
+        // 握拳必須非常緊密（所有指尖距離手掌都很近），且不能是正在做滾動手勢
+        // 使用更嚴格的閾值避免與滾動手勢衝突
+        const veryTightFist = allFingersClose && 
+            thumbToPalm < fistThreshold * 0.7 && // 拇指必須特別靠近
+            indexToPalm < fistThreshold * 0.7;   // 食指必須特別靠近
+        
+        const isFist = veryTightFist && !isPinch;
+        
+        // 詳細調試
+        if (bentFingers >= 3) {
+            console.log(`[GestureRecognizer] Fist check:
+                bent: ${bentFingers}/4
+                indexBent: ${indexBent}
+                handSize: ${handSize.toFixed(3)}
+                threshold: ${fistThreshold.toFixed(3)}
+                thumbToPalm: ${thumbToPalm.toFixed(3)} (${thumbToPalm < fistThreshold ? '✓' : '✗'})
+                indexToPalm: ${indexToPalm.toFixed(3)} (${indexToPalm < fistThreshold ? '✓' : '✗'})
+                middleToPalm: ${middleToPalm.toFixed(3)} (${middleToPalm < fistThreshold ? '✓' : '✗'})
+                ringToPalm: ${ringToPalm.toFixed(3)} (${ringToPalm < fistThreshold ? '✓' : '✗'})
+                pinkyToPalm: ${pinkyToPalm.toFixed(3)} (${pinkyToPalm < fistThreshold ? '✓' : '✗'})
+                allClose: ${allFingersClose}
+                isPinch: ${isPinch}
+                => isFist: ${isFist}`);
+        }
         
         // 檢測四指伸直/彎曲（用於滾動）
         const fourFingersStraight = straightFingers >= 3; // 至少3根手指伸直
@@ -131,15 +169,16 @@ export class GestureRecognizer {
             return 'pointer';
         }
 
-        // Fist（握拳）：所有手指彎曲 - 用於退出游標模式
-        if (isFist) {
-            return 'fist';
-        }
-
-        // 檢測四指伸直/彎曲的動態變化（用於滾動）
+        // 檢測四指伸直/彎曲的動態變化（用於滾動）- 在 Fist 之前檢查
         const scrollGesture = this.detectScrollGesture(fourFingersStraight, fourFingersBent);
         if (scrollGesture !== 'none') {
             return scrollGesture;
+        }
+
+        // Fist（握拳）：所有手指彎曲 - 用於退出游標模式
+        // 必須在滾動手勢之後，避免四指動作被誤判為握拳
+        if (isFist) {
+            return 'fist';
         }
 
         // 滑動手勢（左右移動）
