@@ -92,27 +92,34 @@ export class GestureRecognizer {
         const pinkyKnuckle = landmarks[18];
 
         // 計算每根手指是否彎曲（指尖低於指節）
-        const thumbBent = thumbTip.y > thumbKnuckle.y;
         const indexBent = indexTip.y > indexKnuckle.y;
         const middleBent = middleTip.y > middleKnuckle.y;
         const ringBent = ringTip.y > ringKnuckle.y;
         const pinkyBent = pinkyTip.y > pinkyKnuckle.y;
 
         const bentFingers = [indexBent, middleBent, ringBent, pinkyBent].filter(b => b).length;
+        const straightFingers = 4 - bentFingers;
         
-        // 計算拇指和食指的距離（用於 Pinch）
+        // 計算拇指和食指的距離（用於 Pinch 和 Fist）
         const thumbIndexDist = this.calculateDistance(thumbTip, indexTip);
         
-        // Pinch（捏合）：拇指和食指靠近，其他手指可能彎曲或伸直
+        // Pinch（捏合）：拇指和食指靠近
         const isPinch = thumbIndexDist < 0.05;
         
-        // Fist（握拳）：所有手指（包括拇指）都彎曲
-        const isFist = bentFingers >= 3 && thumbBent && !isPinch;
+        // Fist（握拳）：所有五指都彎曲收攏
+        // 食指必須彎曲（排除 Pointer 手勢）
+        // 拇指靠近手掌（排除張開的手勢）
+        const thumbToWristDist = this.calculateDistance(thumbTip, wrist);
+        const thumbClose = thumbToWristDist < handSize * 0.6;
+        const isFist = bentFingers >= 4 && indexBent && thumbClose && !isPinch;
         
-        // 張開手掌：所有手指都伸直
-        const isOpen = !indexBent && !middleBent && !ringBent && !pinkyBent && !thumbBent;
+        console.log(`[GestureRecognizer] Fist check - bent:${bentFingers}, indexBent:${indexBent}, thumbClose:${thumbClose}, isFist:${isFist}`);
+        
+        // 檢測四指伸直/彎曲（用於滾動）
+        const fourFingersStraight = straightFingers >= 3; // 至少3根手指伸直
+        const fourFingersBent = bentFingers >= 3; // 至少3根手指彎曲
 
-        // 優先檢查靜態手勢（不需要移動）
+        // 優先檢查靜態手勢
         
         // Pinch（捏合）：拇指和食指靠近 - 最高優先級
         if (isPinch) {
@@ -124,26 +131,67 @@ export class GestureRecognizer {
             return 'pointer';
         }
 
-        // Fist（握拳）：所有手指彎曲
+        // Fist（握拳）：所有手指彎曲 - 用於退出游標模式
         if (isFist) {
             return 'fist';
         }
 
-        // 張開手掌
-        if (isOpen) {
-            return 'open-palm';
+        // 檢測四指伸直/彎曲的動態變化（用於滾動）
+        const scrollGesture = this.detectScrollGesture(fourFingersStraight, fourFingersBent);
+        if (scrollGesture !== 'none') {
+            return scrollGesture;
         }
 
-        // 滑動手勢（需要移動）
-        const moveThreshold = 1.5;
-        if (Math.abs(moveX) > moveThreshold || Math.abs(moveY) > moveThreshold) {
-            if (Math.abs(moveX) > Math.abs(moveY)) {
-                return moveX > 0 ? 'swipe-right' : 'swipe-left';
-            } else {
-                return moveY > 0 ? 'swipe-down' : 'swipe-up';
-            }
-       }
+        // 滑動手勢（左右移動）
+        const moveThreshold = 1.0;
+        const speed = Math.sqrt(moveX * moveX + moveY * moveY);
+        
+        if (speed > moveThreshold && Math.abs(moveX) > Math.abs(moveY) * 1.5) {
+            // 只處理明顯的水平移動
+            return moveX > 0 ? 'swipe-right' : 'swipe-left';
+        }
 
+        return 'none';
+    }
+
+    /**
+     * 檢測滾動手勢（四指伸直/彎曲動作）
+     */
+    private lastFourFingersState: 'straight' | 'bent' | 'none' = 'none';
+    private lastStateChangeTime: number = 0;
+    
+    private detectScrollGesture(fourFingersStraight: boolean, fourFingersBent: boolean): GestureType {
+        const now = Date.now();
+        const currentState = fourFingersStraight ? 'straight' : fourFingersBent ? 'bent' : 'none';
+        
+        // 檢測狀態變化
+        if (currentState !== this.lastFourFingersState && currentState !== 'none') {
+            const timeSinceLastChange = now - this.lastStateChangeTime;
+            
+            // 防止過於頻繁的觸發（至少間隔 400ms）
+            if (timeSinceLastChange > 400) {
+                let gesture: GestureType = 'none';
+                
+                // 從彎曲到伸直 = 向下滾動（四指向上伸展）
+                if (this.lastFourFingersState === 'bent' && currentState === 'straight') {
+                    gesture = 'scroll-down';
+                }
+                // 從伸直到彎曲 = 向上滾動（四指向下收縮）
+                else if (this.lastFourFingersState === 'straight' && currentState === 'bent') {
+                    gesture = 'scroll-up';
+                }
+                
+                this.lastFourFingersState = currentState;
+                this.lastStateChangeTime = now;
+                return gesture;
+            }
+        }
+        
+        // 更新狀態但不觸發手勢
+        if (currentState !== 'none') {
+            this.lastFourFingersState = currentState;
+        }
+        
         return 'none';
     }
 
@@ -168,7 +216,13 @@ export class GestureRecognizer {
         const thumbIndexDist = this.calculateDistance(thumbTip, indexTip);
         const notPinching = thumbIndexDist > 0.08;
         
-        return indexStraight && bentCount >= 2 && notPinching;
+        const isPointer = indexStraight && bentCount >= 2 && notPinching;
+        
+        if (indexStraight || bentCount >= 2) {
+            console.log(`[GestureRecognizer] Pointer check - indexStraight:${indexStraight}, bentCount:${bentCount}, notPinching:${notPinching}, isPointer:${isPointer}`);
+        }
+        
+        return isPointer;
     }
 
     private isPinch(landmarks: HandLandmark[]): boolean {
@@ -237,9 +291,7 @@ export class GestureRecognizer {
             return deltaX > 0 ? 'swipe-right' : 'swipe-left';
         }
         
-        if (Math.abs(deltaY) > threshold) {
-            return deltaY > 0 ? 'swipe-down' : 'swipe-up';
-        }
+        // 垂直滑動已移除，改用四指手勢
         
         return 'none';
     }

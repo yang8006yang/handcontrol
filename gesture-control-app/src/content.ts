@@ -87,9 +87,9 @@ function handleGesture(gesture: string, position?: { x: number; y: number }) {
             break;
 
         case 'fist':
-        case 'open-palm':
             // 退出 Pointer 模式
             if (isPointerMode) {
+                console.log('[Content] Exit pointer mode');
                 isPointerMode = false;
                 if (cursorOverlay) {
                     cursorOverlay.hide();
@@ -98,21 +98,21 @@ function handleGesture(gesture: string, position?: { x: number; y: number }) {
             break;
 
         case 'swipe-left':
-            moveCursor(-100, 0);
+            // 左滑（可以用於其他功能）
             break;
 
         case 'swipe-right':
-            moveCursor(100, 0);
+            // 右滑（可以用於其他功能）
             break;
 
-        case 'swipe-up':
-            moveCursor(0, -100);
-            scrollPage(-200);
+        case 'scroll-up':
+            console.log('[Content] Scroll up');
+            scrollPage(-300);
             break;
 
-        case 'swipe-down':
-            moveCursor(0, 100);
-            scrollPage(200);
+        case 'scroll-down':
+            console.log('[Content] Scroll down');
+            scrollPage(300);
             break;
 
         case 'open-palm':

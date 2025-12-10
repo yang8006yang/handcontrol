@@ -7,7 +7,10 @@ let offscreenCreated = false;
 
 // 創建 offscreen document
 async function createOffscreenDocument() {
-    if (offscreenCreated) return;
+    if (offscreenCreated) {
+        console.log('[Background] Offscreen document already exists');
+        return;
+    }
     
     try {
         // 檢查是否已經存在
@@ -16,10 +19,12 @@ async function createOffscreenDocument() {
         });
         
         if (existingContexts.length > 0) {
+            console.log('[Background] Found existing offscreen document');
             offscreenCreated = true;
             return;
         }
         
+        console.log('[Background] Creating new offscreen document...');
         // 創建新的 offscreen document
         await (chrome as any).offscreen.createDocument({
             url: 'offscreen.html',
@@ -28,20 +33,32 @@ async function createOffscreenDocument() {
         });
         
         offscreenCreated = true;
+        console.log('[Background] Offscreen document created successfully');
     } catch (error) {
-        console.error('Failed to create offscreen document:', error);
+        console.error('[Background] Failed to create offscreen document:', error);
+        // 如果錯誤是因為已經存在，則標記為已創建
+        if (error instanceof Error && error.message.includes('Only a single offscreen')) {
+            offscreenCreated = true;
+        }
     }
 }
 
 // 關閉 offscreen document
 async function closeOffscreenDocument() {
-    if (!offscreenCreated) return;
+    if (!offscreenCreated) {
+        console.log('[Background] No offscreen document to close');
+        return;
+    }
     
     try {
+        console.log('[Background] Closing offscreen document...');
         await (chrome as any).offscreen.closeDocument();
         offscreenCreated = false;
+        console.log('[Background] Offscreen document closed');
     } catch (error) {
-        console.error('Failed to close offscreen document:', error);
+        console.error('[Background] Failed to close offscreen document:', error);
+        // 即使關閉失敗也重置狀態
+        offscreenCreated = false;
     }
 }
 

@@ -14,10 +14,19 @@ const GESTURE_DEBOUNCE = 300; // ms
 
 // 初始化並開始偵測
 async function startDetection() {
-    if (isRunning) return;
+    if (isRunning) {
+        console.log('[Offscreen] Already running');
+        return;
+    }
     
     try {
         console.log('[Offscreen] Initializing camera...');
+        
+        // 清理舊的資源
+        if (camera) {
+            camera.stop();
+            camera = null;
+        }
         
         // 初始化攝影機（不傳入 ID，讓它自動創建）
         camera = new Camera();
@@ -109,15 +118,26 @@ async function startDetection() {
         
     } catch (error) {
         console.error('[Offscreen] Failed to start detection:', error);
+        isRunning = false;
+        
+        // 清理資源
+        if (camera) {
+            camera.stop();
+            camera = null;
+        }
+        handPose = null;
+        gestureRecognizer = null;
+        
         chrome.runtime.sendMessage({
             type: 'OFFSCREEN_ERROR',
             error: String(error)
-        });
+        }).catch(() => {});
     }
 }
 
 // 停止偵測
 function stopDetection() {
+    console.log('[Offscreen] Stopping detection...');
     isRunning = false;
     
     if (camera) {
@@ -130,7 +150,9 @@ function stopDetection() {
     
     chrome.runtime.sendMessage({
         type: 'OFFSCREEN_STOPPED'
-    });
+    }).catch(() => {});
+    
+    console.log('[Offscreen] Detection stopped');
 }
 
 // 不再需要 detectLoop，因為使用 camera.onFrame()

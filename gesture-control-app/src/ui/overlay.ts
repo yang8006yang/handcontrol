@@ -79,15 +79,13 @@ export class CursorOverlay {
             console.error('[CursorOverlay] Cannot update position - cursor is null');
             return;
         }
-        if (!this.isVisible) {
-            console.warn('[CursorOverlay] Cursor is not visible, position update skipped');
-            return;
-        }
 
         // 轉換為螢幕座標（鏡像 X 軸）
         const screenX = (1 - x) * window.innerWidth;
         const screenY = y * window.innerHeight;
 
+        console.log(`[CursorOverlay] Updating position to: (${screenX.toFixed(0)}, ${screenY.toFixed(0)}), visible: ${this.isVisible}`);
+        
         this.cursor.style.left = `${screenX}px`;
         this.cursor.style.top = `${screenY}px`;
     }
