@@ -8,6 +8,10 @@ let handPose: HandPose | null = null;
 let gestureRecognizer: GestureRecognizer | null = null;
 let isRunning = false;
 
+let lastGesture = 'none';
+let lastGestureTime = 0;
+const GESTURE_DEBOUNCE = 300; // ms
+
 // 初始化並開始偵測
 async function startDetection() {
     if (isRunning) return;
@@ -44,13 +48,55 @@ async function startDetection() {
         
         console.log('[Offscreen] Starting frame processing...');
         
-        // 使用 camera.onFrame 來處理每一幀（與 popup.ts 相同的方式）
+        // 使用 camera.onFrame 來處理每一幀
         camera.onFrame(async (videoElement) => {
-            if (handPose && gestureRecognizer && isRunning) {
+            if (!handPose || !gestureRecognizer || !isRunning) return;
+            
+            try {
                 const results = await handPose.predict(videoElement);
-                if (results) {
-                    await gestureRecognizer.recognize(results);
+                
+                if (results && results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                    const landmarks = results.multiHandLandmarks[0];
+                    
+                    // 取得食指指尖位置（關鍵點 8）
+                    const indexFingerTip = landmarks[8];
+                    const position = {
+                        x: indexFingerTip.x,
+                        y: indexFingerTip.y
+                    };
+                    
+                    // 取得手勢（返回 string[] 陣列）
+                    const gestures = await gestureRecognizer.recognize(results);
+                    
+                    if (gestures && gestures.length > 0) {
+                        const gesture = gestures[0]; // 取第一個手勢
+                        const now = Date.now();
+                        
+                        // Pointer 手勢持續發送位置更新（不做防抖動）
+                        if (gesture === 'pointer') {
+                            console.log('[Offscreen] Pointer at:', position);
+                            chrome.runtime.sendMessage({
+                                type: 'GESTURE_DETECTED',
+                                gesture: gesture,
+                                position: position
+                            }).catch(() => {});
+                            lastGesture = gesture;
+                        }
+                        // 其他手勢使用防抖動
+                        else if (gesture !== lastGesture || now - lastGestureTime > GESTURE_DEBOUNCE) {
+                            console.log('[Offscreen] Gesture:', gesture);
+                            chrome.runtime.sendMessage({
+                                type: 'GESTURE_DETECTED',
+                                gesture: gesture,
+                                position: position
+                            }).catch(() => {});
+                            lastGesture = gesture;
+                            lastGestureTime = now;
+                        }
+                    }
                 }
+            } catch (error) {
+                console.error('[Offscreen] Frame processing error:', error);
             }
         }, 50); // 50ms = 20 fps
         
@@ -116,5 +162,53 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             break;
     }
 });
+
+async function processFrame() {
+    if (!isRunning || !camera || !handPose) return;
+
+    try {
+        const videoElement = camera.getVideoElement();
+        const results = await handPose.predict(videoElement);
+        
+        if (results) {
+            const gesture = await gestureRecognizer.recognize(results);
+            
+            // 獲取食指尖端位置（第8個landmark）
+            const indexFingerTip = results.landmarks[8];
+            const position = {
+                x: indexFingerTip.x,
+                y: indexFingerTip.y
+            };
+            
+            const now = Date.now();
+            
+            // Pointer 手勢持續發送位置更新
+            if (gesture === 'pointer') {
+                chrome.runtime.sendMessage({
+                    type: 'GESTURE_DETECTED',
+                    gesture: gesture,
+                    position: position
+                });
+                lastGesture = gesture;
+            }
+            // 其他手勢使用防抖動
+            else if (gesture !== lastGesture || now - lastGestureTime > GESTURE_DEBOUNCE) {
+                chrome.runtime.sendMessage({
+                    type: 'GESTURE_DETECTED',
+                    gesture: gesture,
+                    position: position
+                });
+                lastGesture = gesture;
+                lastGestureTime = now;
+            }
+        }
+    } catch (error) {
+        console.error('[Offscreen] Frame processing error:', error);
+    }
+
+    if (isRunning) {
+        setTimeout(processFrame, 50);
+    }
+}
 
 console.log('Offscreen document loaded');

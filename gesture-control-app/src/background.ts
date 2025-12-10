@@ -68,15 +68,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                     sendResponse({ success: false, error: String(error) });
                 });
             } else {
-                // 停止：發送停止訊息並關閉 offscreen document
-                chrome.runtime.sendMessage({ type: 'STOP_DETECTION' }).then(() => {
-                    return closeOffscreenDocument();
-                }).then(() => {
+                // 停止：先設置狀態，再嘗試發送停止訊息，最後關閉 offscreen document
+                isEnabled = false;
+                
+                // 嘗試發送停止訊息（可能失敗，因為 offscreen 可能已關閉）
+                chrome.runtime.sendMessage({ type: 'STOP_DETECTION' }).catch(() => {
+                    // 忽略錯誤，offscreen document 可能已經不存在
+                });
+                
+                // 關閉 offscreen document
+                closeOffscreenDocument().then(() => {
                     broadcastToAllTabs({ type: 'GESTURE_CONTROL_STATUS', enabled: false });
                     sendResponse({ success: true, enabled: false });
                 }).catch((error) => {
-                    console.error('Failed to stop:', error);
-                    sendResponse({ success: false, error: String(error) });
+                    console.error('[Background] Failed to close offscreen:', error);
+                    // 即使關閉失敗也要通知分頁
+                    broadcastToAllTabs({ type: 'GESTURE_CONTROL_STATUS', enabled: false });
+                    sendResponse({ success: true, enabled: false });
                 });
             }
             
@@ -84,10 +92,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             
         case 'GESTURE_DETECTED':
             // 來自 offscreen document 的手勢
-            console.log('[Background] Received gesture:', message.gesture, 'isEnabled:', isEnabled);
             currentGesture = message.gesture;
+            console.log('[Background] Received gesture:', message.gesture, 'position:', message.position, 'isEnabled:', isEnabled);
             if (isEnabled) {
-                forwardGestureToActiveTab(message.gesture);
+                forwardGestureToActiveTab(message.gesture, message.position);
             }
             sendResponse({ success: true });
             break;
@@ -130,7 +138,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 });
 
 // 轉發手勢到當前活躍的分頁
-async function forwardGestureToActiveTab(gesture: string) {
+async function forwardGestureToActiveTab(gesture: string, position?: { x: number; y: number }) {
     try {
         const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
         
@@ -151,7 +159,8 @@ async function forwardGestureToActiveTab(gesture: string) {
         // 嘗試發送訊息
         chrome.tabs.sendMessage(activeTab.id, {
             type: 'EXECUTE_GESTURE',
-            gesture: gesture
+            gesture: gesture,
+            position: position
         }).catch(async (error) => {
             // 嘗試動態注入 content script
             try {
@@ -164,7 +173,8 @@ async function forwardGestureToActiveTab(gesture: string) {
                 setTimeout(() => {
                     chrome.tabs.sendMessage(activeTab.id!, {
                         type: 'EXECUTE_GESTURE',
-                        gesture: gesture
+                        gesture: gesture,
+                        position: position
                     }).catch(() => {
                     });
                 }, 100);

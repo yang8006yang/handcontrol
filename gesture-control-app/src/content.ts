@@ -1,26 +1,44 @@
 // Content Script - 注入到所有網頁，執行實際的頁面操作
 
+import { CursorOverlay } from './ui/overlay';
+
 let isGestureControlEnabled = false;
-let cursorOverlay: HTMLDivElement | null = null;
+let cursorOverlay: CursorOverlay | null = null;
 let virtualCursorX = window.innerWidth / 2;
 let virtualCursorY = window.innerHeight / 2;
+let isPointerMode = false;
 
 // 監聽來自 background 或 popup 的訊息
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     switch (message.type) {
         case 'GESTURE_CONTROL_STATUS':
             isGestureControlEnabled = message.enabled;
+            console.log('[Content] Gesture control status changed:', message.enabled);
             if (message.enabled) {
-                showCursorOverlay();
+                // 初始化虛擬游標
+                if (!cursorOverlay) {
+                    console.log('[Content] Creating new CursorOverlay');
+                    cursorOverlay = new CursorOverlay();
+                } else {
+                    console.log('[Content] CursorOverlay already exists');
+                }
             } else {
-                hideCursorOverlay();
+                // 清理虛擬游標
+                if (cursorOverlay) {
+                    console.log('[Content] Destroying CursorOverlay');
+                    cursorOverlay.destroy();
+                    cursorOverlay = null;
+                }
+                isPointerMode = false;
             }
+            sendResponse({ received: true });
             break;
 
         case 'EXECUTE_GESTURE':
             if (isGestureControlEnabled) {
-                handleGesture(message.gesture);
+                handleGesture(message.gesture, message.position);
             }
+            sendResponse({ executed: true });
             break;
 
         case 'BROWSER_ACTION':
@@ -33,14 +51,50 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 });
 
 // 處理手勢
-function handleGesture(gesture: string) {
+function handleGesture(gesture: string, position?: { x: number; y: number }) {
+    console.log(`[Content] 執行手勢: ${gesture}`, position);
+    console.log('[Content] cursorOverlay:', cursorOverlay ? 'exists' : 'null');
+    console.log('[Content] isPointerMode:', isPointerMode);
+
     switch (gesture) {
-        case 'pinch':
-            simulateClick(virtualCursorX, virtualCursorY);
+        case 'pointer':
+            console.log('[Content] Handling pointer gesture');
+            // 進入 Pointer 模式
+            if (!isPointerMode) {
+                console.log('[Content] Entering pointer mode');
+                isPointerMode = true;
+                if (cursorOverlay) {
+                    cursorOverlay.show();
+                } else {
+                    console.error('[Content] cursorOverlay is null!');
+                }
+            }
+            // 更新游標位置
+            if (cursorOverlay && position) {
+                console.log('[Content] Updating cursor position:', position);
+                cursorOverlay.updatePosition(position.x, position.y);
+            } else {
+                console.warn('[Content] Cannot update position - overlay or position missing');
+            }
             break;
-        
+
+        case 'pinch':
+            // 在 Pointer 模式下執行點擊
+            if (isPointerMode && cursorOverlay) {
+                cursorOverlay.simulateClick();
+                simulateClickAtCursor();
+            }
+            break;
+
         case 'fist':
-            // 可以在這裡執行特定動作
+        case 'open-palm':
+            // 退出 Pointer 模式
+            if (isPointerMode) {
+                isPointerMode = false;
+                if (cursorOverlay) {
+                    cursorOverlay.hide();
+                }
+            }
             break;
 
         case 'swipe-left':
@@ -121,6 +175,29 @@ function simulateClick(x: number, y: number) {
     }
 }
 
+/**
+ * 在虛擬游標位置模擬點擊
+ */
+function simulateClickAtCursor() {
+    const cursor = document.getElementById('gesture-virtual-cursor');
+    if (!cursor) return;
+
+    const rect = cursor.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+
+    const element = document.elementFromPoint(x, y);
+    if (element) {
+        element.dispatchEvent(new MouseEvent('click', {
+            bubbles: true,
+            cancelable: true,
+            view: window,
+            clientX: x,
+            clientY: y
+        }));
+    }
+}
+
 // 顯示點擊回饋動畫
 function showClickFeedback(x: number, y: number) {
     const feedback = document.createElement('div');
@@ -164,39 +241,22 @@ function scrollPage(amount: number) {
 
 // 顯示游標覆蓋層
 function showCursorOverlay() {
-    if (!cursorOverlay) {
-        cursorOverlay = document.createElement('div');
-        cursorOverlay.id = 'gesture-cursor-overlay';
-        cursorOverlay.style.cssText = `
-            position: fixed;
-            width: 20px;
-            height: 20px;
-            border: 2px solid #00ff00;
-            border-radius: 50%;
-            pointer-events: none;
-            z-index: 999999;
-            transition: all 0.1s ease;
-            box-shadow: 0 0 10px rgba(0, 255, 0, 0.5);
-        `;
-        document.body.appendChild(cursorOverlay);
+    if (cursorOverlay) {
+        cursorOverlay.show();
     }
-    updateCursorOverlay();
-    cursorOverlay.style.display = 'block';
 }
 
 // 隱藏游標覆蓋層
 function hideCursorOverlay() {
     if (cursorOverlay) {
-        cursorOverlay.style.display = 'none';
+        cursorOverlay.hide();
     }
 }
 
 // 更新游標位置
 function updateCursorOverlay() {
     if (cursorOverlay) {
-        cursorOverlay.style.left = `${virtualCursorX}px`;
-        cursorOverlay.style.top = `${virtualCursorY}px`;
-        cursorOverlay.style.transform = 'translate(-50%, -50%)';
+        cursorOverlay.updatePosition(virtualCursorX, virtualCursorY);
     }
 }
 

@@ -24,4 +24,4 @@ export interface HandData {
 }
 
 // 手勢類型
-export type GestureType = 'pinch' | 'swipe-left' | 'swipe-right' | 'swipe-up' | 'swipe-down' | 'open-palm' | 'fist' | 'point' | 'none';
+export type GestureType = 'pinch' | 'swipe-left' | 'swipe-right' | 'swipe-up' | 'swipe-down' | 'open-palm' | 'fist' | 'point' | 'pointer' | 'none';

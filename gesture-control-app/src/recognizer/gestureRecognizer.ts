@@ -114,9 +114,14 @@ export class GestureRecognizer {
 
         // 優先檢查靜態手勢（不需要移動）
         
-        // Pinch（捏合）：拇指和食指靠近
+        // Pinch（捏合）：拇指和食指靠近 - 最高優先級
         if (isPinch) {
             return 'pinch';
+        }
+
+        // Pointer（指標）：食指伸直，其他手指彎曲 - 高優先級
+        if (this.isPointerGesture(landmarks)) {
+            return 'pointer';
         }
 
         // Fist（握拳）：所有手指彎曲
@@ -137,9 +142,33 @@ export class GestureRecognizer {
             } else {
                 return moveY > 0 ? 'swipe-down' : 'swipe-up';
             }
-        }
+       }
 
         return 'none';
+    }
+
+    /**
+     * 檢測 Pointer 手勢（食指伸直用於控制游標）
+     */
+    private isPointerGesture(landmarks: HandLandmark[]): boolean {
+        // 食指伸直：指尖在指節上方
+        const indexStraight = landmarks[8].y < landmarks[6].y;
+        
+        // 中指、無名指、小指彎曲：指尖在指節下方
+        const middleBent = landmarks[12].y > landmarks[10].y;
+        const ringBent = landmarks[16].y > landmarks[14].y;
+        const pinkyBent = landmarks[20].y > landmarks[18].y;
+        
+        // 至少有 2 根手指彎曲
+        const bentCount = [middleBent, ringBent, pinkyBent].filter(b => b).length;
+        
+        // 拇指和食指距離不能太近（排除 pinch）
+        const thumbTip = landmarks[4];
+        const indexTip = landmarks[8];
+        const thumbIndexDist = this.calculateDistance(thumbTip, indexTip);
+        const notPinching = thumbIndexDist > 0.08;
+        
+        return indexStraight && bentCount >= 2 && notPinching;
     }
 
     private isPinch(landmarks: HandLandmark[]): boolean {
