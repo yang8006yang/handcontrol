@@ -49,14 +49,11 @@ async function toggleGestureControl() {
 // 開始手勢偵測
 async function startGestureDetection() {
     try {
-        console.log('🚀 Starting gesture detection...');
         statusElement.textContent = '啟動中...';
         
-        // 初始化攝影機（快速顯示預覽）
-        console.log('📷 Initializing camera...');
+        // 初始化攝影機
         camera = new Camera('webcam');
         await camera.start();
-        console.log('✅ Camera started');
         loadingElement.style.display = 'none';
         webcamElement.style.display = 'block';
         
@@ -67,14 +64,11 @@ async function startGestureDetection() {
         canvas.height = webcamElement.videoHeight || 480;
         canvas.style.display = 'block';
         
-        // 載入手勢模型（移除延遲）
-        console.log('🤖 Loading hand pose model...');
+        // 載入手勢模型
         handPose = new HandPose();
         await handPose.loadModel();
-        console.log('✅ Model loaded');
         
         // 初始化手勢辨識器
-        console.log('🎯 Initializing gesture recognizer...');
         gestureRecognizer = new GestureRecognizer();
         let lastGestureTime = 0;
         const gestureThrottle = 300; // 防抖動：300ms 內只發送一次
@@ -82,7 +76,6 @@ async function startGestureDetection() {
         gestureRecognizer.onGestureRecognized((gesture) => {
             const now = Date.now();
             if (now - lastGestureTime > gestureThrottle) {
-                console.log('✋ Gesture recognized:', gesture);
                 gestureElement.textContent = gesture;
                 lastGestureTime = now;
                 
@@ -94,9 +87,8 @@ async function startGestureDetection() {
             }
         });
         
-        // 開始處理影像（降低延遲）
+        // 開始處理影像
         statusElement.textContent = '運行中 - 請在任何分頁使用手勢';
-        console.log('🎬 Starting frame processing...');
         let frameCount = 0;
         let handDetectedCount = 0;
         camera.onFrame(async (videoElement) => {
@@ -114,20 +106,11 @@ async function startGestureDetection() {
                 }
                 
                 if (frameCount % 30 === 0) {
-                    console.log(`📊 Frame ${frameCount}: Hand detected in ${handDetectedCount}/30 frames`);
-                    if (handDetectedCount === 0) {
-                        console.log('💡 提示：請將手放在攝影機前');
-                    } else if (handDetectedCount < 10) {
-                        console.log('⚠️ 偵測率低，請調整手的位置');
-                    }
                     handDetectedCount = 0;
                 }
                 
                 if (results) {
-                    const gestures = await gestureRecognizer.recognize(results);
-                    if (gestures && gestures.length > 0 && gestures[0] !== 'none') {
-                        console.log('🎯 Detected gestures:', gestures);
-                    }
+                    await gestureRecognizer.recognize(results);
                 }
             }
         }, 50); // 降低到 50ms 提升反應速度
@@ -173,7 +156,6 @@ function updateUI() {
 // 保持彈窗關閉時繼續運行
 window.addEventListener('unload', () => {
     // 彈窗關閉時不停止攝影機
-    console.log('Popup closing, but keeping gesture detection active');
 });
 
 // 繪製手部關鍵點和骨架
@@ -241,19 +223,15 @@ function drawHandLandmarks(ctx: CanvasRenderingContext2D, results: any, width: n
 }
 
 // 啟動 - 確保在 DOM 載入後執行
-console.log('Popup script loaded');
-
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
-        console.log('DOM loaded, initializing...');
         init().catch(error => {
-            console.error('Init error:', error);
+            console.error('Gesture control init error:', error);
         });
     });
 } else {
-    console.log('DOM already loaded, initializing...');
     init().catch(error => {
-        console.error('Init error:', error);
+        console.error('Gesture control init error:', error);
     });
 }
 

@@ -6,8 +6,6 @@ let currentGesture = 'none';
 
 // 監聽來自 popup 或 content script 的訊息
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    console.log('Background received message:', message);
-
     switch (message.type) {
         case 'TOGGLE_GESTURE_CONTROL':
             isEnabled = message.enabled;
@@ -42,7 +40,6 @@ async function forwardGestureToActiveTab(gesture: string) {
         const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
         
         if (!activeTab?.id) {
-            console.log('No active tab found');
             return;
         }
         
@@ -53,7 +50,6 @@ async function forwardGestureToActiveTab(gesture: string) {
             activeTab.url.startsWith('edge://') ||
             activeTab.url.startsWith('about:')
         )) {
-            console.log('Cannot inject into special page:', activeTab.url);
             return;
         }
         
@@ -62,8 +58,6 @@ async function forwardGestureToActiveTab(gesture: string) {
             type: 'EXECUTE_GESTURE',
             gesture: gesture
         }).catch(async (error) => {
-            console.log('Content script not ready, trying to inject...');
-            
             // 嘗試動態注入 content script
             try {
                 await chrome.scripting.executeScript({
@@ -77,7 +71,6 @@ async function forwardGestureToActiveTab(gesture: string) {
                         type: 'EXECUTE_GESTURE',
                         gesture: gesture
                     }).catch(() => {
-                        console.log('Still cannot send message after injection');
                     });
                 }, 100);
             } catch (injectError) {

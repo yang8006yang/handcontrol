@@ -22,8 +22,6 @@ export class HandPose {
     }
 
     async loadModel(modelPath?: string): Promise<void> {
-        console.log('🎯 Loading MediaPipe Hands model...');
-        
         this.hands = new Hands({
             locateFile: (file) => {
                 // 使用本地路徑（相對於擴充功能根目錄）
@@ -44,7 +42,6 @@ export class HandPose {
 
         await this.hands.initialize();
         this.isLoaded = true;
-        console.log('✅ MediaPipe Hands model loaded');
     }
 
     async predict(frame: HTMLVideoElement | HTMLImageElement | HTMLCanvasElement): Promise<HandResults | null> {

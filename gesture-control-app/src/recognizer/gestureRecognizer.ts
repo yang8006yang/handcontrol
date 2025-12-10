@@ -112,33 +112,20 @@ export class GestureRecognizer {
         // 張開手掌：所有手指都伸直
         const isOpen = !indexBent && !middleBent && !ringBent && !pinkyBent && !thumbBent;
 
-        console.log('Hand:', {
-            moveX: moveX.toFixed(2),
-            moveY: moveY.toFixed(2),
-            bentFingers: `${bentFingers}/4`,
-            thumbIndexDist: thumbIndexDist.toFixed(3),
-            isPinch,
-            isFist,
-            isOpen
-        });
-
         // 優先檢查靜態手勢（不需要移動）
         
         // Pinch（捏合）：拇指和食指靠近
         if (isPinch) {
-            console.log('✅ Pinch (thumb + index close)');
             return 'pinch';
         }
 
         // Fist（握拳）：所有手指彎曲
         if (isFist) {
-            console.log('✅ Fist (all fingers bent)');
             return 'fist';
         }
 
         // 張開手掌
         if (isOpen) {
-            console.log('✅ Open palm');
             return 'open-palm';
         }
 
@@ -146,10 +133,8 @@ export class GestureRecognizer {
         const moveThreshold = 1.5;
         if (Math.abs(moveX) > moveThreshold || Math.abs(moveY) > moveThreshold) {
             if (Math.abs(moveX) > Math.abs(moveY)) {
-                console.log('✅ Swipe:', moveX > 0 ? 'RIGHT' : 'LEFT');
                 return moveX > 0 ? 'swipe-right' : 'swipe-left';
             } else {
-                console.log('✅ Swipe:', moveY > 0 ? 'DOWN' : 'UP');
                 return moveY > 0 ? 'swipe-down' : 'swipe-up';
             }
         }
