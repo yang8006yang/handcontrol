@@ -13,19 +13,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     switch (message.type) {
         case 'GESTURE_CONTROL_STATUS':
             isGestureControlEnabled = message.enabled;
-            console.log('[Content] Gesture control status changed:', message.enabled);
             if (message.enabled) {
                 // 初始化虛擬游標
                 if (!cursorOverlay) {
-                    console.log('[Content] Creating new CursorOverlay');
                     cursorOverlay = new CursorOverlay();
-                } else {
-                    console.log('[Content] CursorOverlay already exists');
                 }
             } else {
                 // 清理虛擬游標
                 if (cursorOverlay) {
-                    console.log('[Content] Destroying CursorOverlay');
                     cursorOverlay.destroy();
                     cursorOverlay = null;
                 }
@@ -52,29 +47,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 // 處理手勢
 function handleGesture(gesture: string, position?: { x: number; y: number }) {
-    console.log(`[Content] 執行手勢: ${gesture}`, position);
-    console.log('[Content] cursorOverlay:', cursorOverlay ? 'exists' : 'null');
-    console.log('[Content] isPointerMode:', isPointerMode);
-
     switch (gesture) {
         case 'pointer':
-            console.log('[Content] Handling pointer gesture');
             // 進入 Pointer 模式
             if (!isPointerMode) {
-                console.log('[Content] Entering pointer mode');
                 isPointerMode = true;
                 if (cursorOverlay) {
                     cursorOverlay.show();
-                } else {
-                    console.error('[Content] cursorOverlay is null!');
                 }
             }
             // 更新游標位置
             if (cursorOverlay && position) {
-                console.log('[Content] Updating cursor position:', position);
                 cursorOverlay.updatePosition(position.x, position.y);
-            } else {
-                console.warn('[Content] Cannot update position - overlay or position missing');
             }
             break;
 

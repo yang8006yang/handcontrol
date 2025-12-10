@@ -15,14 +15,10 @@ const GESTURE_DEBOUNCE = 300; // ms
 // 初始化並開始偵測
 async function startDetection() {
     if (isRunning) {
-        console.log('[Offscreen] Already running');
         return;
     }
-    
-    try {
-        console.log('[Offscreen] Initializing camera...');
-        
-        // 清理舊的資源
+
+    try {        // 清理舊的資源
         if (camera) {
             camera.stop();
             camera = null;
@@ -32,18 +28,13 @@ async function startDetection() {
         camera = new Camera();
         await camera.start();
         
-        console.log('[Offscreen] Camera started, loading HandPose model...');
-        
         // 初始化 HandPose
         handPose = new HandPose();
         await handPose.loadModel();
         
-        console.log('[Offscreen] HandPose loaded, initializing gesture recognizer...');
-        
         // 初始化手勢辨識器並設置回調
         gestureRecognizer = new GestureRecognizer();
         gestureRecognizer.onGestureRecognized((gesture) => {
-            console.log('[Offscreen] Detected gesture:', gesture);
             // 發送手勢到 background
             chrome.runtime.sendMessage({
                 type: 'GESTURE_DETECTED',
@@ -54,8 +45,6 @@ async function startDetection() {
         });
         
         isRunning = true;
-        
-        console.log('[Offscreen] Starting frame processing...');
         
         // 使用 camera.onFrame 來處理每一幀
         camera.onFrame(async (videoElement) => {
@@ -83,7 +72,6 @@ async function startDetection() {
                         
                         // Pointer 手勢持續發送位置更新（不做防抖動）
                         if (gesture === 'pointer') {
-                            console.log('[Offscreen] Pointer at:', position);
                             chrome.runtime.sendMessage({
                                 type: 'GESTURE_DETECTED',
                                 gesture: gesture,
@@ -93,7 +81,6 @@ async function startDetection() {
                         }
                         // 其他手勢使用防抖動
                         else if (gesture !== lastGesture || now - lastGestureTime > GESTURE_DEBOUNCE) {
-                            console.log('[Offscreen] Gesture:', gesture);
                             chrome.runtime.sendMessage({
                                 type: 'GESTURE_DETECTED',
                                 gesture: gesture,
@@ -113,8 +100,6 @@ async function startDetection() {
         chrome.runtime.sendMessage({
             type: 'OFFSCREEN_READY'
         });
-        
-        console.log('[Offscreen] Detection started successfully');
         
     } catch (error) {
         console.error('[Offscreen] Failed to start detection:', error);
@@ -137,7 +122,6 @@ async function startDetection() {
 
 // 停止偵測
 function stopDetection() {
-    console.log('[Offscreen] Stopping detection...');
     isRunning = false;
     
     if (camera) {
@@ -151,21 +135,15 @@ function stopDetection() {
     chrome.runtime.sendMessage({
         type: 'OFFSCREEN_STOPPED'
     }).catch(() => {});
-    
-    console.log('[Offscreen] Detection stopped');
 }
 
 // 不再需要 detectLoop，因為使用 camera.onFrame()
 
 // 監聽來自 background 的訊息
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    console.log('[Offscreen] Received message:', message.type);
-    
     switch (message.type) {
         case 'START_DETECTION':
-            console.log('[Offscreen] Starting detection...');
             startDetection().then(() => {
-                console.log('[Offscreen] Detection started successfully');
                 sendResponse({ success: true });
             }).catch((error) => {
                 console.error('[Offscreen] Failed to start detection:', error);
@@ -174,7 +152,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             return true; // 保持 sendResponse 可用
             
         case 'STOP_DETECTION':
-            console.log('[Offscreen] Stopping detection...');
             stopDetection();
             sendResponse({ success: true });
             break;
@@ -232,5 +209,3 @@ async function processFrame() {
         setTimeout(processFrame, 50);
     }
 }
-
-console.log('Offscreen document loaded');

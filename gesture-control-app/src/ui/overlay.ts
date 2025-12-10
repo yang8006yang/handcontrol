@@ -14,12 +14,9 @@ export class CursorOverlay {
      * 創建游標元素
      */
     private createCursor() {
-        console.log('[CursorOverlay] Creating cursor...');
-        
         // 移除舊的游標
         const oldCursor = document.getElementById('gesture-virtual-cursor');
         if (oldCursor) {
-            console.log('[CursorOverlay] Removing old cursor');
             oldCursor.remove();
         }
 
@@ -41,20 +38,15 @@ export class CursorOverlay {
         `;
 
         document.body.appendChild(this.cursor);
-        console.log('[CursorOverlay] Cursor created and appended to body');
     }
 
     /**
      * 顯示游標
      */
     show() {
-        console.log('[CursorOverlay] Showing cursor');
         if (this.cursor) {
             this.cursor.style.display = 'block';
             this.isVisible = true;
-            console.log('[CursorOverlay] Cursor is now visible');
-        } else {
-            console.error('[CursorOverlay] Cannot show cursor - cursor element is null');
         }
     }
 
@@ -62,7 +54,6 @@ export class CursorOverlay {
      * 隱藏游標
      */
     hide() {
-        console.log('[CursorOverlay] Hiding cursor');
         if (this.cursor) {
             this.cursor.style.display = 'none';
             this.isVisible = false;
@@ -76,15 +67,12 @@ export class CursorOverlay {
      */
     updatePosition(x: number, y: number) {
         if (!this.cursor) {
-            console.error('[CursorOverlay] Cannot update position - cursor is null');
             return;
         }
 
         // 轉換為螢幕座標（鏡像 X 軸）
         const screenX = (1 - x) * window.innerWidth;
         const screenY = y * window.innerHeight;
-
-        console.log(`[CursorOverlay] Updating position to: (${screenX.toFixed(0)}, ${screenY.toFixed(0)}), visible: ${this.isVisible}`);
         
         this.cursor.style.left = `${screenX}px`;
         this.cursor.style.top = `${screenY}px`;

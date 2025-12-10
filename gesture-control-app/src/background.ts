@@ -51,10 +51,8 @@ async function closeOffscreenDocument() {
     }
     
     try {
-        console.log('[Background] Closing offscreen document...');
-        await (chrome as any).offscreen.closeDocument();
+        await chrome.offscreen.closeDocument();
         offscreenCreated = false;
-        console.log('[Background] Offscreen document closed');
     } catch (error) {
         console.error('[Background] Failed to close offscreen document:', error);
         // 即使關閉失敗也重置狀態
@@ -129,7 +127,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             break;
             
         case 'OFFSCREEN_STOPPED':
-            console.log('Offscreen document stopped');
             break;
 
         case 'STOP_GESTURE_DETECTION':

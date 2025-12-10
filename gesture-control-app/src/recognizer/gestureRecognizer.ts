@@ -136,23 +136,6 @@ export class GestureRecognizer {
         
         const isFist = veryTightFist && !isPinch;
         
-        // 詳細調試
-        if (bentFingers >= 3) {
-            console.log(`[GestureRecognizer] Fist check:
-                bent: ${bentFingers}/4
-                indexBent: ${indexBent}
-                handSize: ${handSize.toFixed(3)}
-                threshold: ${fistThreshold.toFixed(3)}
-                thumbToPalm: ${thumbToPalm.toFixed(3)} (${thumbToPalm < fistThreshold ? '✓' : '✗'})
-                indexToPalm: ${indexToPalm.toFixed(3)} (${indexToPalm < fistThreshold ? '✓' : '✗'})
-                middleToPalm: ${middleToPalm.toFixed(3)} (${middleToPalm < fistThreshold ? '✓' : '✗'})
-                ringToPalm: ${ringToPalm.toFixed(3)} (${ringToPalm < fistThreshold ? '✓' : '✗'})
-                pinkyToPalm: ${pinkyToPalm.toFixed(3)} (${pinkyToPalm < fistThreshold ? '✓' : '✗'})
-                allClose: ${allFingersClose}
-                isPinch: ${isPinch}
-                => isFist: ${isFist}`);
-        }
-        
         // 檢測四指伸直/彎曲（用於滾動）
         const fourFingersStraight = straightFingers >= 3; // 至少3根手指伸直
         const fourFingersBent = bentFingers >= 3; // 至少3根手指彎曲
@@ -255,13 +238,7 @@ export class GestureRecognizer {
         const thumbIndexDist = this.calculateDistance(thumbTip, indexTip);
         const notPinching = thumbIndexDist > 0.08;
         
-        const isPointer = indexStraight && bentCount >= 2 && notPinching;
-        
-        if (indexStraight || bentCount >= 2) {
-            console.log(`[GestureRecognizer] Pointer check - indexStraight:${indexStraight}, bentCount:${bentCount}, notPinching:${notPinching}, isPointer:${isPointer}`);
-        }
-        
-        return isPointer;
+        return indexStraight && bentCount >= 2 && notPinching;
     }
 
     private isPinch(landmarks: HandLandmark[]): boolean {
